@@ -278,22 +278,52 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   });
 }
 
-// Restore login session immediately if available
-const sess = store.loadSession();
-if (sess) {
-  store.setCU(sess);
+// Only restore a session after Firebase confirms the authenticated user.
+// localStorage (`dn_u`) is a profile cache, not an authentication credential.
+fbConfig.onAuthStateChanged(fbConfig.auth, async firebaseUser => {
   const loginScr = document.getElementById('login-screen');
-  if (loginScr) loginScr.style.display = 'none';
-  const sbName = document.getElementById('sb-name');
-  if (sbName) sbName.textContent = sess.nama;
-  const sbRole = document.getElementById('sb-role');
-  if (sbRole) sbRole.textContent = sess.jabatan || sess.role;
-  const sbAva = document.getElementById('sb-ava');
-  if (sbAva) sbAva.textContent = (sess.nama[0] || 'U').toUpperCase();
 
-  authService.applyRoleUI(sess.role);
-  dashPage.addAct('Sesi dipulihkan');
-  fbService.initApp();
-  const targetPage = navigation.getPageFromHash();
-  navigation.goPage(targetPage, false);
-}
+  if (!firebaseUser) {
+    store.clearSession();
+    store.setCU(null);
+    if (loginScr) loginScr.style.display = 'block';
+    return;
+  }
+
+  try {
+    const profileSnap = await fbConfig.get(fbConfig.dbRef(`users/${firebaseUser.uid}`));
+    const profile = profileSnap.exists() ? profileSnap.val() : null;
+
+    if (!profile || profile.status === 'nonaktif') {
+      store.clearSession();
+      store.setCU(null);
+      await fbConfig.signOut(fbConfig.auth);
+      if (loginScr) loginScr.style.display = 'block';
+      return;
+    }
+
+    const sess = { id: firebaseUser.uid, ...profile };
+    store.setCU(sess);
+    store.saveSession(sess);
+    if (loginScr) loginScr.style.display = 'none';
+
+    const sbName = document.getElementById('sb-name');
+    if (sbName) sbName.textContent = sess.nama;
+    const sbRole = document.getElementById('sb-role');
+    if (sbRole) sbRole.textContent = sess.jabatan || sess.role;
+    const sbAva = document.getElementById('sb-ava');
+    if (sbAva) sbAva.textContent = (sess.nama[0] || 'U').toUpperCase();
+
+    authService.applyRoleUI(sess.role);
+    dashPage.addAct('Sesi dipulihkan');
+    fbService.initApp();
+    const targetPage = navigation.getPageFromHash();
+    navigation.goPage(targetPage, false);
+  } catch (error) {
+    console.error('Gagal memulihkan sesi Firebase:', error);
+    store.clearSession();
+    store.setCU(null);
+    await fbConfig.signOut(fbConfig.auth).catch(() => {});
+    if (loginScr) loginScr.style.display = 'block';
+  }
+});
