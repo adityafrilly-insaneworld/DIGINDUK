@@ -3,7 +3,7 @@
    Strategi: Network-First untuk aset aplikasi, bypass untuk API/Firebase.
    ======================================================== */
 
-const CACHE_NAME = 'diginduk-pwa-v4';
+const CACHE_NAME = 'diginduk-pwa-v5';
 const APP_SHELL = [
   './',
   './index.html',
