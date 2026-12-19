@@ -10,6 +10,8 @@ import { showDupModal } from '../utils/validation.js';
 import { addAct } from './dashboard.page.js';
 import { renderPag } from '../components/pagination.js';
 
+let _pddkDebTimer;
+
 export function matchesPddkFilter(p, f) {
   // Search: NIK atau Nama (uppercase-insensitive)
   if(f.q) {
@@ -82,6 +84,7 @@ export function syncPddkFilterState() {
   PDDK_F.goldar     = gv('pddk-f-goldar');
   PDDK_F.rt         = normRtRw(gv('pddk-f-rt'), false);
   PDDK_F.rw         = normRtRw(gv('pddk-f-rw'), false);
+  PDDK_F.pekerjaan  = (document.getElementById('pddk-f-pekerjaan')?.value?.trim() || '');
   const mn = document.getElementById('pddk-f-usia-min')?.value;
   const mx = document.getElementById('pddk-f-usia-max')?.value;
   PDDK_F.usiaMin = (mn !== '' && mn !== undefined) ? parseInt(mn) : null;
@@ -315,11 +318,7 @@ export const toggleFilterPanel = () => {
 window.toggleFilterPanel = toggleFilterPanel;
 
 export const onPddkPekerjaanInput = () => {
-  if(PDDK_F.pekerjaan) {
-    PDDK_F.pekerjaan = '';
-    setPP(1);
-    renderPddk();
-  }
+  debouncePddkFilter();
 };
 window.onPddkPekerjaanInput = onPddkPekerjaanInput;
 
